@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:primerproyecto/input.dart';
+import 'package:http/http.dart' as http;
+import 'package:primerproyecto/registro.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -12,11 +16,12 @@ class _LoginState extends State<Login> {
   final usuarioController = TextEditingController();
   final passwordController = TextEditingController();
   bool ocultarPassword = true;
+  bool cargando = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3FB),
+      backgroundColor: const Color(0xFFf5f2eb),
 
       body: SafeArea(
         child: Center(
@@ -48,7 +53,6 @@ class _LoginState extends State<Login> {
                 //    ),
                 //  ),
                 //),
-
                 const SizedBox(height: 20),
 
                 const Text(
@@ -86,8 +90,12 @@ class _LoginState extends State<Login> {
                           decoration: InputDecoration(
                             labelText: "Usuario o correo",
                             prefixIcon: const Icon(Icons.person),
+                            fillColor: Colors.white,
+                            filled: true,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(15),
+                              borderSide: BorderSide
+                                  .none, // Borde invisible para diseño limpio
                             ),
                           ),
                         ),
@@ -112,8 +120,12 @@ class _LoginState extends State<Login> {
                                 });
                               },
                             ),
+                            fillColor: Colors.white,
+                            filled: true,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(15),
+                              borderSide: BorderSide
+                                  .none, // Borde invisible para diseño limpio
                             ),
                           ),
                         ),
@@ -124,24 +136,26 @@ class _LoginState extends State<Login> {
                           width: double.infinity,
                           height: 55,
                           child: ElevatedButton(
-                            onPressed: () {
-                              print("Usuario: ${usuarioController.text}");
-                              print("Password: ${passwordController.text}");
-                            },
+                            onPressed: cargando ? null : login,
+
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF806fbe),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(15),
                               ),
                             ),
-                            child: const Text(
-                              "Ingresar →",
-                              style: TextStyle(
-                                fontSize: 18,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            child: cargando
+                                ? const CircularProgressIndicator(
+                                    color: Colors.white,
+                                  )
+                                : const Text(
+                                    "Ingresar",
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                           ),
                         ),
                       ],
@@ -157,9 +171,7 @@ class _LoginState extends State<Login> {
                   onPressed: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (context) => const MyFormulario(),
-                      ),
+                      MaterialPageRoute(builder: (context) => const Registro()),
                     );
                   },
                   child: const Text(
@@ -177,5 +189,47 @@ class _LoginState extends State<Login> {
         ),
       ),
     );
+  }
+
+  Future<void> login() async {
+    setState(() {
+      cargando = true;
+    });
+
+    try {
+      final response = await http.post(
+        Uri.parse("http://127.0.0.1:8080/api/v1/auth/login"),
+
+        headers: {"Content-Type": "application/json"},
+
+        body: jsonEncode({
+          "login": usuarioController.text,
+          "contrasena": passwordController.text,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        Map<String, dynamic> datos = jsonDecode(response.body);
+
+        print(datos);
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const MyFormulario()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Usuario o contraseña incorrectos")),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Error: $e")));
+    }
+
+    setState(() {
+      cargando = false;
+    });
   }
 }
